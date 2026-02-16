@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Payphone - Lyric Sync Player</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+
+<style>
+:root{
+    --primary:#1db954;
+    --bg:#080808;
+}
+
+*{margin:0;padding:0;box-sizing:border-box;}
+
+body{
+    font-family:'Montserrat',sans-serif;
+    background:var(--bg);
+    color:white;
+    height:100vh;
+    overflow:hidden;
+}
+
+/* BACKGROUND BLUR */
+body::before{
+    content:"";
+    position:fixed;
+    inset:0;
+    background:url('foto.jpg') center/cover no-repeat;
+    filter:blur(60px) brightness(.3);
+    z-index:-1;
+}
+
+.app-container{
+    display:flex;
+    width:100%;
+    height:100%;
+}
+
+/* LEFT PANEL */
+.side-info{
+    width:35%;
+    min-width:300px;
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    align-items:center;
+    padding:40px;
+    background:linear-gradient(to bottom,#151515,#080808);
+}
+
+.cover{
+    width:100%;
+    max-width:300px;
+    aspect-ratio:1/1;
+    background:url('foto.jpg') center/cover;
+    border-radius:14px;
+    box-shadow:0 25px 60px rgba(0,0,0,.6);
+}
+
+.meta{text-align:center;margin-top:25px;}
+.meta h2{font-size:26px;font-weight:900;}
+.meta p{color:var(--primary);margin-top:6px;font-weight:700;}
+
+.btn-play{
+    margin-top:25px;
+    width:65px;
+    height:65px;
+    border-radius:50%;
+    background:white;
+    color:black;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    cursor:pointer;
+    transition:.3s;
+    font-size:22px;
+}
+
+.btn-play:hover{
+    transform:scale(1.1);
+    background:var(--primary);
+    color:white;
+}
+
+.volume-control{
+    margin-top:20px;
+    width:150px;
+}
+
+.volume-control input{
+    width:100%;
+}
+
+/* RIGHT PANEL */
+.lyrics-container{
+    flex:1;
+    overflow:hidden;
+    display:flex;
+    align-items:center;
+    position:relative;
+}
+
+/* FADE TOP & BOTTOM */
+.lyrics-container::before,
+.lyrics-container::after{
+    content:"";
+    position:absolute;
+    left:0;
+    width:100%;
+    height:120px;
+    pointer-events:none;
+    z-index:5;
+}
+
+.lyrics-container::before{
+    top:0;
+    background:linear-gradient(to bottom,#080808,transparent);
+}
+
+.lyrics-container::after{
+    bottom:0;
+    background:linear-gradient(to top,#080808,transparent);
+}
+
+.lyrics-wrapper{
+    width:100%;
+    max-width:900px;
+    margin:auto;
+    padding:0 80px;
+    transition:transform .6s cubic-bezier(.22,.61,.36,1);
+}
+
+/* Spacer agar tidak mentok */
+.lyrics-wrapper::before,
+.lyrics-wrapper::after{
+    content:"";
+    display:block;
+    height:40vh;
+}
+
+.lyric-line{
+    font-size:28px;
+    font-weight:700;
+    line-height:1.9;
+    margin:30px 0;
+    opacity:.18;
+    transition:.4s ease;
+    word-break:normal;
+    white-space:normal;
+    -webkit-font-smoothing:antialiased;
+    text-rendering:optimizeLegibility;
+}
+
+.lyric-line:not(.active){
+    filter:blur(1px);
+}
+
+.lyric-line.active{
+    opacity:1;
+    transform:scale(1.05);
+    text-shadow:0 0 25px rgba(255,255,255,.25);
+}
+
+/* Progress */
+.bottom-controls{
+    position:absolute;
+    bottom:35px;
+    left:35px;
+    right:35px;
+    z-index:10;
+}
+
+.progress-box{
+    height:5px;
+    background:rgba(255,255,255,.1);
+    border-radius:3px;
+    cursor:pointer;
+}
+
+.progress-bar{
+    height:100%;
+    width:0%;
+    background:var(--primary);
+    border-radius:3px;
+}
+
+@media(max-width:900px){
+    .app-container{flex-direction:column;}
+    .side-info{width:100%;min-width:auto;}
+    .lyrics-container{height:50%;}
+}
+</style>
+</head>
+<body>
+
+<div class="app-container">
+
+    <div class="side-info">
+        <div class="cover"></div>
+        <div class="meta">
+            <h2>Payphone</h2>
+            <p>MAROON 5</p>
+        </div>
+
+        <div class="btn-play" id="playBtn">
+            <i class="fas fa-play"></i>
+        </div>
+
+        <div class="volume-control">
+            <input type="range" min="0" max="1" step="0.01" value="1" id="volumeSlider">
+        </div>
+    </div>
+
+    <div class="lyrics-container">
+        <div class="lyrics-wrapper" id="lyricWrapper"></div>
+
+        <div class="bottom-controls">
+            <div class="progress-box" id="progressBox">
+                <div class="progress-bar" id="progressBar"></div>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<audio id="audio" src="payphone.mp3" preload="metadata"></audio>
+
+<script>
+const audio=document.getElementById('audio');
+const wrapper=document.getElementById('lyricWrapper');
+const progressBar=document.getElementById('progressBar');
+const playBtn=document.getElementById('playBtn');
+const volumeSlider=document.getElementById('volumeSlider');
+
+let currentIndex=-1;
+
+const lyrics=[
+{t:0,l:"I'm at a payphone, trying to call home"},
+{t:4,l:"All of my change, I spent on you"},
+{t:8,l:"Where have the times gone?"},
+{t:10,l:"Baby, it's all wrong"},
+{t:13,l:"Where are the plans we made for two?"},
+{t:18,l:"Yeah, I know it's hard to remember"},
+{t:21,l:"The people we used to be"},
+{t:23,l:"It's even harder to picture"},
+{t:25.3,l:"That you're not here next to me"},
+{t:27,l:"You say it's too late to make it"},
+{t:29,l:"But is it too late to try?"},
+{t:31,l:"And in our time that you wasted"},
+{t:33,l:"All of our bridges burned down"},
+{t:35,l:"I've wasted my nights"},
+{t:37,l:"You turned out the lights"},
+{t:40,l:"Now I'm paralyzed"},
+{t:43,l:"Still stuck in that time when we called it love"},
+{t:48,l:"But even the sun sets in paradise"}
+];
+
+lyrics.forEach((item,i)=>{
+const div=document.createElement('div');
+div.className='lyric-line';
+div.textContent=item.l;
+div.id='line-'+i;
+wrapper.appendChild(div);
+});
+
+playBtn.onclick=()=>{audio.paused?audio.play():audio.pause();};
+audio.onplay=()=>playBtn.innerHTML='<i class="fas fa-pause"></i>';
+audio.onpause=()=>playBtn.innerHTML='<i class="fas fa-play"></i>';
+audio.onended=()=>{playBtn.innerHTML='<i class="fas fa-play"></i>';progressBar.style.width="0%";};
+
+audio.ontimeupdate=()=>{
+if(!audio.duration)return;
+const cur=audio.currentTime;
+progressBar.style.width=(cur/audio.duration*100)+"%";
+
+let index=lyrics.findIndex((line,i)=>cur>=line.t&&(i===lyrics.length-1||cur<lyrics[i+1].t));
+
+if(index!==currentIndex&&index!==-1){
+currentIndex=index;
+updateActive(index);
+}
+};
+
+function updateActive(index){
+document.querySelectorAll('.lyric-line').forEach(el=>el.classList.remove('active'));
+const active=document.getElementById('line-'+index);
+active.classList.add('active');
+
+const container=document.querySelector('.lyrics-container');
+const move=(container.offsetHeight/2)-active.offsetTop-(active.offsetHeight/2);
+wrapper.style.transform=`translateY(${move}px)`;
+}
+
+document.getElementById('progressBox').onclick=(e)=>{
+if(!audio.duration)return;
+const percent=e.offsetX/e.currentTarget.clientWidth;
+audio.currentTime=percent*audio.duration;
+};
+
+volumeSlider.oninput=()=>{audio.volume=volumeSlider.value;};
+
+document.addEventListener('keydown',e=>{
+if(e.code==="Space"){e.preventDefault();playBtn.click();}
+});
+</script>
+
+</body>
+</html>
